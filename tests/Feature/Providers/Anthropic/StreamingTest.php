@@ -566,3 +566,39 @@ describe('provider tool citations', function (): void {
         expect($citations)->toBeEmpty();
     });
 });
+
+describe('thinking binding', function (): void {
+    test('stream start carries the input transformations of the message start', function (): void {
+        $transformations = [
+            ['type' => 'thinking_dropped', 'path' => 'messages.1.content.0', 'reason' => 'prefix_binding_mismatch'],
+        ];
+
+        Http::fake([
+            'api.anthropic.com/*' => Http::response(
+                body: $this->ssePayload([
+                    [
+                        'type' => 'message_start',
+                        'message' => [
+                            'id' => 'msg_1',
+                            'model' => 'claude-opus-5-5',
+                            'role' => 'assistant',
+                            'content' => [],
+                            'usage' => ['input_tokens' => 10, 'output_tokens' => 0],
+                            'input_transformations' => $transformations,
+                        ],
+                    ],
+                    $this->contentBlockStart(0, ['type' => 'text', 'text' => '']),
+                    $this->contentBlockDelta(0, ['type' => 'text_delta', 'text' => 'Hello']),
+                    $this->contentBlockStop(0),
+                    $this->messageDelta('end_turn', 1),
+                ]),
+                status: 200,
+                headers: ['Content-Type' => 'text/event-stream'],
+            ),
+        ]);
+
+        $streamStart = array_values(array_filter($this->collectStreamEvents(), fn ($e): bool => $e instanceof StreamStart))[0];
+
+        expect($streamStart->metadata['input_transformations'])->toBe($transformations);
+    });
+});

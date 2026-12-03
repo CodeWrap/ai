@@ -12,12 +12,22 @@ class UserMessage extends Message
     public Collection $attachments;
 
     /**
-     * Create a new text conversation message instance.
+     * Raw provider content blocks sent verbatim instead of the content and attachments.
+     *
+     * @var array<int, array<string, mixed>>
      */
-    public function __construct(string $content, Collection|array $attachments = [])
+    public array $replayBlocks = [];
+
+    /**
+     * Create a new text conversation message instance.
+     *
+     * @param  array<int, array<string, mixed>>  $replayBlocks
+     */
+    public function __construct(string $content, Collection|array $attachments = [], array $replayBlocks = [])
     {
         parent::__construct('user', $content);
 
         $this->attachments = Collection::wrap($attachments);
+        $this->replayBlocks = $replayBlocks;
     }
 }

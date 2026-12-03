@@ -35,6 +35,15 @@ trait MapsMessages
      */
     protected function mapUserMessage(UserMessage|Message $message, array &$mapped): void
     {
+        if ($message instanceof UserMessage && filled($message->replayBlocks)) {
+            $mapped[] = [
+                'role' => 'user',
+                'content' => $message->replayBlocks,
+            ];
+
+            return;
+        }
+
         $content = [
             ['type' => 'text', 'text' => $message->content],
         ];
@@ -99,6 +108,15 @@ trait MapsMessages
     protected function mapToolResultMessage(ToolResultMessage|Message $message, array &$mapped): void
     {
         if (! $message instanceof ToolResultMessage) {
+            return;
+        }
+
+        if (filled($message->replayBlocks)) {
+            $mapped[] = [
+                'role' => 'user',
+                'content' => $message->replayBlocks,
+            ];
+
             return;
         }
 

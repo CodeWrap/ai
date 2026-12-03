@@ -8,7 +8,10 @@ use Laravel\Ai\Files\Base64Document;
 use Laravel\Ai\Files\LocalImage;
 use Laravel\Ai\Gateway\Anthropic\AnthropicGateway;
 use Laravel\Ai\Messages\AssistantMessage;
+use Laravel\Ai\Messages\ToolResultMessage;
+use Laravel\Ai\Messages\UserMessage;
 use Laravel\Ai\Responses\Data\ToolCall;
+use Laravel\Ai\Responses\Data\ToolResult;
 use Tests\Fixtures\Agents\AssistantAgent;
 use Tests\Fixtures\Agents\ToolUsingAgent;
 use Tests\Fixtures\Tools\ImageReturningTool;
@@ -716,4 +719,31 @@ test('another provider reasoning on a replayed tool call is dropped rather than 
     $mapped = $method->invoke($gateway, [$assistant]);
 
     expect(array_column($mapped[0]['content'], 'type'))->toBe(['text', 'tool_use']);
+});
+
+test('user message with replay blocks is sent verbatim instead of content and attachments', function (): void {
+    $blocks = [
+        ['type' => 'image', 'source' => ['type' => 'base64', 'media_type' => 'image/png', 'data' => 'iVBORw0KGgo=']],
+        ['type' => 'text', 'text' => "<attached_files>\n- plan.xlsx\n</attached_files>\n\nWer ist überlastet?"],
+    ];
+
+    $user = new UserMessage('Wer ist überlastet?', [new LocalImage(__FILE__)], $blocks);
+
+    $gateway = app(AnthropicGateway::class);
+    $mapped = (new ReflectionClass($gateway))->getMethod('mapMessages')->invoke($gateway, [$user]);
+
+    expect($mapped)->toBe([['role' => 'user', 'content' => $blocks]]);
+});
+
+test('tool result message with replay blocks is sent verbatim instead of the mapped results', function (): void {
+    $blocks = [
+        ['type' => 'tool_result', 'tool_use_id' => 'toolu_1', 'is_error' => true, 'content' => [['type' => 'text', 'text' => 'Not found.']]],
+    ];
+
+    $toolResults = new ToolResultMessage(collect([new ToolResult('toolu_1', 'read_file', [], 'Not found.')]), $blocks);
+
+    $gateway = app(AnthropicGateway::class);
+    $mapped = (new ReflectionClass($gateway))->getMethod('mapMessages')->invoke($gateway, [$toolResults]);
+
+    expect($mapped)->toBe([['role' => 'user', 'content' => $blocks]]);
 });
