@@ -109,6 +109,7 @@ trait HandlesTextStreaming
                     [
                         'provider_message_id' => $data['message']['id'] ?? null,
                         'cache_diagnostics' => $data['message']['diagnostics'] ?? null,
+                        'input_transformations' => $data['message']['input_transformations'] ?? null,
                         'cache_creation' => $messageUsage['cache_creation'] ?? null,
                     ],
                 ))->withInvocationId($invocationId);
